@@ -1,0 +1,26 @@
+<component name="InspectionProjectProfileManager">
+  <profile version="1.0">
+    <option name="myName" value="Project Default" />
+    <inspection_tool class="PyPackageRequirementsInspection" enabled="true" level="WARNING" enabled_by_default="true">
+      <option name="ignoredPackages">
+        <list>
+          <option value="ipython" />
+          <option value="jupyter" />
+          <option value="matplotlib" />
+          <option value="numpy" />
+          <option value="pandas" />
+          <option value="pandas-datareader" />
+          <option value="openpyxl" />
+          <option value="scikit-learn" />
+          <option value="scipy" />
+          <option value="scikit-image" />
+          <option value="seaborn" />
+          <option value="torch" />
+          <option value="torchvision" />
+          <option value="bt" />
+          <option value="rasterio" />
+        </list>
+      </option>
+    </inspection_tool>
+  </profile>
+</component>
