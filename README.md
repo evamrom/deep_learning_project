@@ -1,7 +1,6 @@
 # Replay-Augmented Dynamic Data Pruning for Image Classification
 
-**Team:** Lisa Katharina Rumplmayr, Huiting Tang, Arsen Yarmukan, Eva Amromin — Deep Deep Learning
-**Course:** Deep Learning, Spring 2026 — University of St. Gallen
+**Team:** Lisa Katharina Rumplmayr, Huiting Tang, Arsen Yarmukan, Eva Amromin
 
 ## Research Question
 
