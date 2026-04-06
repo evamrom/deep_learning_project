@@ -49,6 +49,7 @@ def make_objective(cfg: dict, indexed_train_dataset, val_loader, train_loader,
                    flops_per_sample: float, device: torch.device):
 
     tr       = cfg["training"]
+    data     = cfg["data"]
     search   = cfg["search"]
     ranges   = search["ranges"]
     n_epochs = search["search_epochs"]
@@ -110,8 +111,8 @@ def make_objective(cfg: dict, indexed_train_dataset, val_loader, train_loader,
                 prune_ratio              = prune_ratio,
                 use_rescaling            = True,
                 margin_threshold         = margin_threshold,
-                batch_size               = tr["batch_size"],
-                num_workers              = tr["num_workers"],
+                batch_size               = data["batch_size"],
+                num_workers              = data["num_workers"],
                 indexed_train_dataset    = indexed_train_dataset,
             )
 
@@ -154,6 +155,7 @@ def main():
 
     search = cfg["search"]
     tr     = cfg["training"]
+    data   = cfg["data"]
 
     print(f"Config : {args.config}")
     print(f"Device : {device}")
@@ -161,7 +163,7 @@ def main():
     print(f"Output : {ARTIFACTS_DIR}\n")
 
     indexed_train_dataset, val_loader, train_loader = setup_data(
-        str(ROOT / "data"), tr["batch_size"], tr["num_workers"], seed=search["seed"],
+        str(ROOT / "data"), data["batch_size"], data["num_workers"], seed=search["seed"],
     )
     flops_per_sample = compute_flops_per_sample(device)
     baseline_tflops  = (search["search_epochs"] * TRAIN_SIZE * flops_per_sample) / 1e12

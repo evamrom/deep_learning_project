@@ -9,43 +9,87 @@ Can image classification training be reformulated as a dynamic sleep-and-reactiv
 ## Project Structure
 
 ```
-notebooks/       # Jupyter notebooks
-documents/       # Proposal and other docs
+config/
+  baseline.toml                    # Baseline experiment config
+  mixed_pruning.toml               # Mixed pruning experiment + HP search config
+
+notebooks/
+  resnet18_cifar10.ipynb           # Baseline (no pruning) — compute-to-accuracy reference
+  resnet18_cifar10_mixed_pruning.ipynb  # Mixed pruning experiment (forget + loss + margin)
+  hpsearch_mixed_pruning_colab.ipynb   # Self-contained HP search notebook for Colab/VS Code
+  comparison_matrix.ipynb          # Results comparison across methods
+
+src/
+  baseline_core.py                 # Shared training code for baseline (model, data, train loop)
+  mixed_pruning_core.py            # Shared training code for mixed pruning
+
+optuna/
+  hpsearch_mixed_pruning.py        # HP search script (reads from config/)
+  artifacts/mixed_pruning/         # Search results: hpsearch.csv, best_params.json, plots
+
+documents/
+  Deep_Deep_Learning_Proposal.pdf
 ```
 
 ## Experiment Flow
 
 ### 1. Baseline
-Train ResNet-18 on the full CIFAR-10 dataset (no pruning) to establish a baseline for compute-to-accuracy (measured in FLOPs).
+`notebooks/resnet18_cifar10.ipynb`
 
-### 2. Implement Sleep/Replay Framework
-Model the dataset as a stateful system:
-- **Active Set** — samples used for training each epoch
-- **Sleep Set** — samples temporarily removed (confidently learned)
+Train ResNet-18 on the full CIFAR-10 dataset (no pruning) to establish a reference **compute-to-accuracy curve** — FLOPs required to reach 60%, 70%, 80%, 90% validation accuracy. All pruning experiments are compared against this.
 
-**Warm-up Phase:** Train on the full dataset; determine warm-up length dynamically via elbow/knee detection in validation loss.
+### 2. Sleep/Replay Framework
 
-**Dynamic Pruning Phase:** After each epoch, apply a pruning signal. When a sample appears "learned" (low loss, high margin, stable prediction), move it to the sleep set.
+Each experiment follows the same two-phase structure:
 
-**Replay Mechanism:** Each epoch, probe a small percentage of the sleep set. If a sample is misclassified, move it back to the active set. This prevents catastrophic forgetting.
+**Warmup phase:** Train on the full active set until a trigger condition is met (e.g. val accuracy ≥ threshold). No pruning during this phase.
 
-### 3. Compare Filtering Methods
-Adapt and compare different pruning signals:
-1. Random removal
-2. Loss-based pruning
-3. Margin-based pruning
-4. Forgetting-based pruning
-5. Early Exit Gate
+**Main phase:** After each epoch, pruning signals vote on which samples to move to the **sleep set**. A cap (`max_prune_fraction`) limits how many samples can be pruned per epoch. A replay mechanism probes a fraction of the sleep set each epoch and wakes any misclassified samples back into the active set.
 
-### 4. Tune Replay Percentage
-Experiment with different replay rates: 1%, 5%, 10%.
+### 3. Mixed Pruning
+`notebooks/resnet18_cifar10_mixed_pruning.ipynb`
 
-### 5. Measure Results
-Primary metric: **FLOPs required to reach a given accuracy** (60%, 70%, 80%, 90%).
-Additional metrics: validation accuracy, test accuracy, training time, active set size over epochs.
+Combines three pruning signals with AND/OR voting logic:
 
-### 6. (Optional) Generalize
-Try the framework on a different dataset (e.g., Fashion-MNIST).
+| Method | Signal | Prunes when... |
+|---|---|---|
+| Forget-based | Consecutive correct predictions | Sample correct ≥ `forget_patience` epochs in a row |
+| Loss-based | Per-sample training loss | Loss below mean for `prune_ratio` fraction of samples |
+| Margin-based | Softmax confidence | Correct-class probability > `margin_threshold` |
+
+- **AND mode** — sample pruned only if all active methods agree (conservative)
+- **OR mode** — sample pruned if any method votes to prune (aggressive)
+
+### 4. Hyperparameter Search
+`optuna/hpsearch_mixed_pruning.py` · `notebooks/hpsearch_mixed_pruning_colab.ipynb`
+
+Optuna TPE search over pruning hyperparameters. Searches over all 7 method combinations (singles, pairs, all three) and both AND/OR modes.
+
+**Objective:** `best_val_acc / flops_ratio` — rewards high accuracy achieved with less training compute than the no-pruning baseline.
+
+**Searched parameters** (ranges in `config/mixed_pruning.toml`):
+
+| Parameter | Range |
+|---|---|
+| `active_methods` | all subsets of {forget, margin, loss} |
+| `mixed_mode` | `and`, `or` |
+| `max_prune_fraction` | 0.05 – 0.40 |
+| `warmup_acc_threshold` | 65% – 88% |
+| `replay_probe_fraction` | 0.05 – 0.25 |
+| `margin_threshold` | 0.80 – 0.99 |
+| `prune_ratio` | 0.05 – 0.50 |
+
+**Run locally:**
+```bash
+python optuna/hpsearch_mixed_pruning.py --config config/mixed_pruning.toml
+```
+
+**Run on Colab GPU:** open `notebooks/hpsearch_mixed_pruning_colab.ipynb` in VS Code, connect to a Colab runtime, run all cells.
+
+### 5. Metrics
+
+Primary: **FLOPs to reach a given accuracy** (60%, 70%, 80%, 90%)  
+Secondary: final val accuracy, active set size over epochs, pruned/woken counts per epoch
 
 ## Key References
 
