@@ -1,0 +1,63 @@
+# Mixed-pruning ResNet-18 / CIFAR-10
+# Used by: notebooks/loss_pruning/resnet18_cifar10_mixed_pruning.ipynb
+#          optuna/hpsearch_mixed_pruning.py
+
+[data]
+batch_size  = 128
+num_workers = 2
+seed        = 42
+
+[training]
+num_epochs                 = 50
+lr                         = 0.1
+momentum                   = 0.9
+weight_decay               = 5e-4
+lr_schedule_milestones     = [15, 25]
+lr_gamma                   = 0.1
+early_stopping_patience    = 5
+early_stopping_min_acc     = 90.0
+accuracy_thresholds        = [60, 70, 80, 90]
+
+[warmup]
+mode          = "accuracy"   # "accuracy" | "kneedle" | "fixed"
+acc_threshold = 80.0
+
+[pruning]
+mixed_mode            = "or"
+active_methods        = ["forget-based", "margin-based", "loss-based"]
+max_prune_fraction    = 1.0
+replay                = true
+replay_probe_fraction = 0.10
+
+[pruning.forget_based]
+patience = -1   # -1 → dynamic: set to warmup length (min 8) at warmup end
+
+[pruning.loss_based]
+prune_ratio   = 0.10
+use_rescaling = true
+
+[pruning.margin_based]
+threshold = 0.95
+
+# ── HP search ─────────────────────────────────────────────────────────────────
+[search]
+n_trials      = 20
+search_epochs = 30   # reduced from 50 — covers both LR drops at epochs 15 and 25
+seed          = 42
+
+[search.ranges]
+mixed_mode            = ["and", "or"]
+active_methods        = [
+    "forget",
+    "margin",
+    "loss",
+    "forget+margin",
+    "forget+loss",
+    "margin+loss",
+    "forget+margin+loss",
+]
+max_prune_fraction    = [0.05, 0.40]
+warmup_acc_threshold  = [65.0, 88.0]
+replay_probe_fraction = [0.05, 0.25]
+margin_threshold      = [0.80, 0.99]
+prune_ratio           = [0.05, 0.50]
