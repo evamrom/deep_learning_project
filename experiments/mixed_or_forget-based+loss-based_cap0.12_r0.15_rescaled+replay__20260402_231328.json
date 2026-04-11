@@ -1,0 +1,56 @@
+{
+  "run_id": "20260402_231328",
+  "experiment_name": "mixed_or_forget-based+loss-based_cap0.12_r0.15_rescaled+replay",
+  "mixed_mode": "or",
+  "active_pruning_methods": [
+    "forget-based",
+    "loss-based"
+  ],
+  "replay": true,
+  "warmup_end_epoch": 12,
+  "total_epochs": 24,
+  "wall_time_min": 12.87,
+  "best_val_acc": 91.2,
+  "best_val_epoch": 19,
+  "final_val_acc": 90.8,
+  "best_test_acc": 90.35,
+  "final_test_acc": 90.18,
+  "total_tflops": 2724.500142938112,
+  "CONFIG": {
+    "batch_size": 128,
+    "num_workers": 2,
+    "num_epochs": 50,
+    "lr": 0.1,
+    "momentum": 0.9,
+    "weight_decay": 0.0005,
+    "lr_schedule_milestones": [
+      15,
+      25
+    ],
+    "lr_gamma": 0.1,
+    "early_stopping_patience": 5,
+    "early_stopping_min_acc": 90.0,
+    "seed": 42,
+    "accuracy_thresholds": [
+      60,
+      70,
+      80,
+      90
+    ],
+    "mixed_mode": "or",
+    "active_pruning_methods": [
+      "forget-based",
+      "loss-based"
+    ],
+    "max_prune_fraction": 0.12,
+    "replay": true,
+    "replay_probe_fraction": 0.1,
+    "forget_patience": null,
+    "prune_ratio": 0.15,
+    "use_rescaling": true,
+    "random_prune_prob": 0.05,
+    "warmup_mode": "accuracy",
+    "warmup_acc_threshold": 82.0,
+    "experiment_name": "mixed_or_forget-based+loss-based_cap0.12_r0.15_rescaled+replay"
+  }
+}

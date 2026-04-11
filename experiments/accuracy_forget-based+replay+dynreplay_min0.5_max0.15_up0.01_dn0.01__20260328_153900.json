@@ -1,0 +1,50 @@
+{
+  "run_id": "20260328_153900",
+  "experiment_name": "accuracy_forget-based+replay+dynreplay_min0.5_max0.15_up0.01_dn0.01",
+  "pruning_method": "forget-based",
+  "replay": true,
+  "warmup_end_epoch": 11,
+  "total_epochs": 33,
+  "wall_time_min": 51.47,
+  "best_val_acc": 91.96,
+  "best_val_epoch": 28,
+  "final_val_acc": 91.86,
+  "best_test_acc": 91.32,
+  "final_test_acc": 91.15,
+  "total_tflops": 3238.511195200512,
+  "CONFIG": {
+    "batch_size": 128,
+    "num_workers": 0,
+    "num_epochs": 50,
+    "lr": 0.1,
+    "momentum": 0.9,
+    "weight_decay": 0.0005,
+    "lr_schedule_milestones": [
+      15,
+      25
+    ],
+    "lr_gamma": 0.1,
+    "early_stopping_patience": 5,
+    "early_stopping_min_acc": 90.0,
+    "seed": 42,
+    "accuracy_thresholds": [
+      60,
+      70,
+      80,
+      90
+    ],
+    "pruning_method": "forget-based",
+    "replay": true,
+    "max_prune_fraction": 0.1,
+    "replay_probe_fraction": 0.1,
+    "dynamic_replay": true,
+    "replay_min_fraction": 0.5,
+    "replay_max_fraction": 0.15,
+    "replay_up_step": 0.01,
+    "replay_down_step": 0.01,
+    "warmup_mode": "accuracy",
+    "warmup_acc_threshold": 80.0,
+    "forget_patience": null,
+    "experiment_name": "accuracy_forget-based+replay+dynreplay_min0.5_max0.15_up0.01_dn0.01"
+  }
+}

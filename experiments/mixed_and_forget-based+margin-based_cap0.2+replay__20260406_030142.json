@@ -1,0 +1,56 @@
+{
+  "run_id": "20260406_030142",
+  "experiment_name": "mixed_and_forget-based+margin-based_cap0.2+replay",
+  "mixed_mode": "and",
+  "active_pruning_methods": [
+    "forget-based",
+    "margin-based"
+  ],
+  "replay": true,
+  "warmup_end_epoch": 10,
+  "total_epochs": 35,
+  "wall_time_min": 1.53,
+  "best_val_acc": 92.1,
+  "best_val_epoch": 30,
+  "final_val_acc": 91.56,
+  "best_test_acc": 91.39,
+  "final_test_acc": 91.24,
+  "total_tflops": 2892.083311079424,
+  "CONFIG": {
+    "batch_size": 128,
+    "num_workers": 2,
+    "num_epochs": 50,
+    "lr": 0.1,
+    "momentum": 0.9,
+    "weight_decay": 0.0005,
+    "lr_schedule_milestones": [
+      15,
+      25
+    ],
+    "lr_gamma": 0.1,
+    "early_stopping_patience": 5,
+    "early_stopping_min_acc": 90.0,
+    "seed": 42,
+    "accuracy_thresholds": [
+      60,
+      70,
+      80,
+      90
+    ],
+    "mixed_mode": "and",
+    "active_pruning_methods": [
+      "forget-based",
+      "margin-based"
+    ],
+    "max_prune_fraction": 0.2,
+    "replay": true,
+    "replay_probe_fraction": 0.1,
+    "forget_patience": null,
+    "prune_ratio": 0.1,
+    "use_rescaling": true,
+    "margin_threshold": 0.95,
+    "warmup_mode": "accuracy",
+    "warmup_acc_threshold": 80.0,
+    "experiment_name": "mixed_and_forget-based+margin-based_cap0.2+replay"
+  }
+}

@@ -1,0 +1,45 @@
+{
+  "run_id": "20260322_121507",
+  "experiment_name": "None",
+  "pruning_method": "random",
+  "replay": true,
+  "warmup_end_epoch": 11,
+  "total_epochs": 36,
+  "wall_time_min": 11.28,
+  "best_val_acc": 90.12,
+  "best_val_epoch": 31,
+  "final_val_acc": 89.56,
+  "best_test_acc": 89.52,
+  "final_test_acc": 89.43,
+  "total_tflops": 2218.902057157632,
+  "CONFIG": {
+    "batch_size": 128,
+    "num_workers": 2,
+    "num_epochs": 50,
+    "lr": 0.1,
+    "momentum": 0.9,
+    "weight_decay": 0.0005,
+    "lr_schedule_milestones": [
+      15,
+      25
+    ],
+    "lr_gamma": 0.1,
+    "early_stopping_patience": 5,
+    "early_stopping_min_acc": 90.0,
+    "seed": 42,
+    "accuracy_thresholds": [
+      60,
+      70,
+      80,
+      90
+    ],
+    "pruning_method": "random",
+    "replay": true,
+    "max_prune_fraction": 0.3,
+    "replay_probe_fraction": 0.1,
+    "warmup_mode": "accuracy",
+    "warmup_acc_threshold": 80.0,
+    "forget_patience": null,
+    "experiment_name": "None"
+  }
+}
