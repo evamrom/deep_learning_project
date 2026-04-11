@@ -1,0 +1,45 @@
+{
+  "run_id": "20260322_133704",
+  "experiment_name": "accuracy_softmax-confidence+replay",
+  "pruning_method": "softmax-confidence",
+  "replay": true,
+  "warmup_end_epoch": 11,
+  "total_epochs": 23,
+  "wall_time_min": 12.86,
+  "best_val_acc": 91.78,
+  "best_val_epoch": 18,
+  "final_val_acc": 91.26,
+  "best_test_acc": 90.71,
+  "final_test_acc": 91.16,
+  "total_tflops": 2767.50334468608,
+  "CONFIG": {
+    "batch_size": 128,
+    "num_workers": 2,
+    "num_epochs": 50,
+    "lr": 0.1,
+    "momentum": 0.9,
+    "weight_decay": 0.0005,
+    "lr_schedule_milestones": [
+      15,
+      25
+    ],
+    "lr_gamma": 0.1,
+    "early_stopping_patience": 5,
+    "early_stopping_min_acc": 90.0,
+    "seed": 42,
+    "accuracy_thresholds": [
+      60,
+      70,
+      80,
+      90
+    ],
+    "pruning_method": "softmax-confidence",
+    "replay": true,
+    "max_prune_fraction": 0.1,
+    "replay_probe_fraction": 0.1,
+    "warmup_mode": "accuracy",
+    "warmup_acc_threshold": 80.0,
+    "forget_patience": null,
+    "experiment_name": "accuracy_softmax-confidence+replay"
+  }
+}

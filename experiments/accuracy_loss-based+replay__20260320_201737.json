@@ -1,0 +1,47 @@
+{
+  "run_id": "20260320_201737",
+  "experiment_name": "accuracy_loss-based+replay",
+  "pruning_method": "loss-based",
+  "replay": true,
+  "warmup_end_epoch": 11,
+  "total_epochs": 26,
+  "wall_time_min": 14.19,
+  "best_val_acc": 90.38,
+  "best_val_epoch": 21,
+  "final_val_acc": 90.38,
+  "best_test_acc": 90.13,
+  "final_test_acc": 90.12,
+  "total_tflops": 2812.719134303232,
+  "CONFIG": {
+    "batch_size": 128,
+    "num_workers": 2,
+    "num_epochs": 50,
+    "lr": 0.1,
+    "momentum": 0.9,
+    "weight_decay": 0.0005,
+    "lr_schedule_milestones": [
+      15,
+      25
+    ],
+    "lr_gamma": 0.1,
+    "early_stopping_patience": 5,
+    "early_stopping_min_acc": 90.0,
+    "seed": 42,
+    "accuracy_thresholds": [
+      60,
+      70,
+      80,
+      90
+    ],
+    "pruning_method": "loss-based",
+    "replay": true,
+    "max_prune_fraction": 0.1,
+    "replay_probe_fraction": 0.1,
+    "forget_patience": null,
+    "prune_ratio": 0.5,
+    "use_rescaling": false,
+    "warmup_mode": "accuracy",
+    "warmup_acc_threshold": 80.0,
+    "experiment_name": "accuracy_loss-based+replay"
+  }
+}
