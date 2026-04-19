@@ -208,3 +208,6 @@ __marimo__/
 
 #dataset
 data/
+
+#run folders
+cifar100_runs/
