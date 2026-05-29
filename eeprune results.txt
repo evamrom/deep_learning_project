@@ -1,0 +1,75 @@
+[EEPruning] Phase 1 — Pre-training early-exit model
+  epochs      : 10  (E=10 for CIFAR, paper)
+  target prune: 30%  (τ computed after training)
+  aux weight  : 1.0  (equal, Algorithm 1)
+  label smooth: 0.1
+  mixup alpha : 0.2
+  [EE epoch 01] val_acc= 34.68%  lr=2.080e-02
+  [EE epoch 02] val_acc= 55.10%  lr=4.060e-02
+  [EE epoch 03] val_acc= 54.64%  lr=6.040e-02
+  [EE epoch 04] val_acc= 64.84%  lr=8.020e-02
+  [EE epoch 05] val_acc= 68.72%  lr=1.000e-01
+  [EE epoch 06] val_acc= 73.68%  lr=9.045e-02
+  [EE epoch 07] val_acc= 76.94%  lr=6.545e-02
+  [EE epoch 08] val_acc= 77.76%  lr=3.455e-02
+  [EE epoch 09] val_acc= 84.86%  lr=9.549e-03
+  [EE epoch 10] val_acc= 88.14%  lr=0.000e+00
+
+[EEPruning] Phase 2 — Collecting confidence scores
+  samples collected : 45000
+  computed τ        : 0.8614
+  samples above τ   : 13500 (30.0%)
+
+[EEPruning] Phase 3 — Applying three-condition pruning
+  pruned  : 13473 / 45000 (29.94%)
+  retained: 31527 hard samples
+E001 | tr  15.99% | va  25.74% | te  25.45% | lr 1.000e-03 | cum   35.177 TF
+E002 | tr  22.03% | va  41.32% | te  44.38% | lr 2.080e-02 | cum   70.354 TF
+E003 | tr  26.43% | va  47.18% | te  47.12% | lr 4.060e-02 | cum  105.531 TF
+E004 | tr  28.24% | va  51.78% | te  52.54% | lr 6.040e-02 | cum  140.709 TF
+E005 | tr  32.75% | va  61.24% | te  61.03% | lr 8.020e-02 | cum  175.886 TF
+E006 | tr  37.96% | va  65.36% | te  67.24% | lr 1.000e-01 | cum  211.063 TF
+E007 | tr  39.70% | va  72.24% | te  71.94% | lr 9.988e-02 | cum  246.240 TF
+E008 | tr  39.62% | va  65.60% | te  63.92% | lr 9.951e-02 | cum  281.417 TF
+E009 | tr  39.22% | va  75.72% | te  76.90% | lr 9.891e-02 | cum  316.594 TF
+E010 | tr  41.36% | va  75.54% | te  75.73% | lr 9.806e-02 | cum  351.771 TF
+E011 | tr  41.36% | va  71.00% | te  72.29% | lr 9.698e-02 | cum  386.948 TF
+E012 | tr  41.00% | va  78.64% | te  79.02% | lr 9.568e-02 | cum  422.126 TF
+E013 | tr  45.17% | va  78.56% | te  77.17% | lr 9.415e-02 | cum  457.303 TF
+E014 | tr  44.04% | va  79.08% | te  79.18% | lr 9.240e-02 | cum  492.480 TF
+E015 | tr  42.76% | va  79.80% | te  79.19% | lr 9.045e-02 | cum  527.657 TF
+E016 | tr  45.84% | va  82.46% | te  83.13% | lr 8.830e-02 | cum  562.834 TF
+E017 | tr  47.22% | va  79.54% | te  79.80% | lr 8.597e-02 | cum  598.011 TF
+E018 | tr  42.08% | va  82.64% | te  82.97% | lr 8.346e-02 | cum  633.188 TF
+E019 | tr  46.55% | va  78.50% | te  78.22% | lr 8.078e-02 | cum  668.366 TF
+E020 | tr  41.38% | va  84.62% | te  84.89% | lr 7.796e-02 | cum  703.543 TF
+E021 | tr  44.56% | va  79.52% | te  79.28% | lr 7.500e-02 | cum  738.720 TF
+E022 | tr  42.11% | va  80.06% | te  81.29% | lr 7.192e-02 | cum  773.897 TF
+E023 | tr  45.91% | va  85.72% | te  86.38% | lr 6.873e-02 | cum  809.074 TF
+E024 | tr  51.67% | va  86.02% | te  86.33% | lr 6.545e-02 | cum  844.251 TF
+E025 | tr  50.20% | va  81.70% | te  82.20% | lr 6.210e-02 | cum  879.428 TF
+E026 | tr  51.11% | va  80.72% | te  80.89% | lr 5.868e-02 | cum  914.605 TF
+E027 | tr  50.08% | va  84.52% | te  84.62% | lr 5.523e-02 | cum  949.783 TF
+E028 | tr  52.08% | va  85.44% | te  86.31% | lr 5.174e-02 | cum  984.960 TF
+E029 | tr  52.49% | va  87.32% | te  87.98% | lr 4.826e-02 | cum 1020.137 TF
+E030 | tr  46.54% | va  86.32% | te  86.01% | lr 4.477e-02 | cum 1055.314 TF
+E031 | tr  50.65% | va  87.78% | te  87.89% | lr 4.132e-02 | cum 1090.491 TF
+E032 | tr  49.07% | va  88.12% | te  88.92% | lr 3.790e-02 | cum 1125.668 TF
+E033 | tr  51.13% | va  87.68% | te  88.01% | lr 3.455e-02 | cum 1160.845 TF
+E034 | tr  50.80% | va  89.34% | te  89.63% | lr 3.127e-02 | cum 1196.023 TF
+E035 | tr  43.78% | va  89.30% | te  90.14% | lr 2.808e-02 | cum 1231.200 TF
+E036 | tr  49.58% | va  89.44% | te  89.92% | lr 2.500e-02 | cum 1266.377 TF
+E037 | tr  56.92% | va  90.40% | te  90.92% | lr 2.204e-02 | cum 1301.554 TF
+E038 | tr  51.37% | va  90.60% | te  90.65% | lr 1.922e-02 | cum 1336.731 TF
+E039 | tr  49.16% | va  90.82% | te  91.92% | lr 1.654e-02 | cum 1371.908 TF
+E040 | tr  51.89% | va  92.44% | te  92.94% | lr 1.403e-02 | cum 1407.085 TF
+E041 | tr  57.53% | va  93.06% | te  93.36% | lr 1.170e-02 | cum 1442.263 TF
+E042 | tr  50.20% | va  92.48% | te  93.23% | lr 9.549e-03 | cum 1477.440 TF
+E043 | tr  47.84% | va  92.72% | te  93.39% | lr 7.598e-03 | cum 1512.617 TF
+E044 | tr  62.76% | va  92.92% | te  93.27% | lr 5.853e-03 | cum 1547.794 TF
+E045 | tr  50.77% | va  93.56% | te  93.71% | lr 4.323e-03 | cum 1582.971 TF
+E046 | tr  52.54% | va  93.20% | te  93.76% | lr 3.015e-03 | cum 1618.148 TF
+E047 | tr  52.23% | va  93.46% | te  93.89% | lr 1.937e-03 | cum 1653.325 TF
+E048 | tr  53.46% | va  93.30% | te  93.77% | lr 1.093e-03 | cum 1688.502 TF
+E049 | tr  53.59% | va  93.38% | te  93.70% | lr 4.866e-04 | cum 1723.680 TF
+E050 | tr  53.87% | va  93.38% | te  93.71% | lr 1.218e-04 | cum 1758.857 TF
