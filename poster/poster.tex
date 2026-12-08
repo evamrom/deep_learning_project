@@ -1,0 +1,217 @@
+% Poster: Replay-Augmented Dynamic Data Pruning for Image Classification
+% 61 x 85 cm portrait, HSG design.
+% Build:  python make_figures.py && lualatex poster.tex && lualatex poster.tex
+% (two passes: the layout uses absolute page coordinates)
+\documentclass{article}
+\usepackage[paperwidth=610mm,paperheight=850mm,margin=0mm]{geometry}
+\usepackage{fontspec}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{calc,shadows}
+\usepackage{graphicx}
+\usepackage{fontawesome5}
+\usepackage{qrcode}
+\pagestyle{empty}
+
+% ------------------------------------------------------------------ edit me
+\newcommand\eventline{New in ML Workshop @ NeurIPS 2026}
+\newcommand\repourl{https://github.com/evamrom/deep_learning_project}
+\newcommand\repotext{github.com/evamrom/deep\_learning\_project}
+% Profile link per person: full URL (for the QR code) and the short handle printed under it.
+% Leave the URL empty to show a dashed "to be added" placeholder.
+\newcommand\liEvaUrl{https://www.linkedin.com/in/eva-amromin}\newcommand\liEva{in/eva-amromin}
+\newcommand\liLisaUrl{https://www.linkedin.com/in/lisa-katharina-rumplmayr/}\newcommand\liLisa{in/lisa-katharina-rumplmayr}
+\newcommand\liArsenUrl{https://www.linkedin.com/in/arsen-yermukan/}\newcommand\liArsen{in/arsen-yermukan}
+\newcommand\liHuitingUrl{https://github.com/THT171}\newcommand\liHuiting{github.com/THT171}% GitHub instead of LinkedIn
+% --------------------------------------------------------------------------
+
+\setmainfont{FiraSans-Regular.otf}[
+  BoldFont=FiraSans-Bold.otf, ItalicFont=FiraSans-Italic.otf,
+  BoldItalicFont=FiraSans-BoldItalic.otf]
+\newfontfamily\heavy{FiraSans-ExtraBold.otf}
+\newfontfamily\semi{FiraSans-SemiBold.otf}
+\newfontfamily\medium{FiraSans-Medium.otf}
+\newfontfamily\light{FiraSans-Light.otf}
+
+\definecolor{hsg}{HTML}{00802F}
+\definecolor{hsgdk}{HTML}{00501D}
+\definecolor{hsglt}{HTML}{E6F2EA}
+\definecolor{hsgmid}{HTML}{CFE6D7}
+\definecolor{violet}{HTML}{7A4FC0}
+\definecolor{greyc}{HTML}{8A9099}
+\definecolor{ink}{HTML}{16181D}
+\definecolor{inksoft}{HTML}{4A4F59}
+\definecolor{wash}{HTML}{F4F5F7}
+
+% font size; reset the fixed word space PGF sets in align=flush left nodes,
+% so spaces scale with the current font
+\newcommand\fs[2]{\fontsize{#1}{#2}\selectfont\spaceskip=0pt\xspaceskip=0pt\relax}
+\newcommand\sect[2]{{\heavy\fs{40pt}{44pt}\color{hsg}#1\hspace{7mm}\color{ink}#2}}
+\newcommand\chartttl[1]{{\semi\fs{27pt}{31pt}\color{ink}#1}}
+\newcommand\capt[1]{{\light\fs{17pt}{21pt}\color{inksoft}#1\par}}
+\newcommand\legdot[1]{\tikz[baseline=-0.7ex]\fill[#1] (0,0) circle (2.6mm);}
+\newcommand\mi{−}% U+2212 minus sign, set in Fira
+
+\begin{document}
+\begin{tikzpicture}[remember picture, overlay,
+  x=1mm, y=-1mm,
+  every node/.style={inner sep=0pt, outer sep=0pt, execute at begin node={\parindent=0pt\parskip=0pt\relax}}]
+\begin{scope}[shift={(current page.north west)}]
+
+% ============================================================ 1. top bar
+\node[anchor=north west] at (18,11) {\includegraphics[height=26mm]{assets/hsg_logo.png}};
+\node[anchor=north east, align=right] at (592,12) {%
+  {\heavy\fs{34pt}{38pt}\color{hsg}\eventline}\\[3mm]
+  {\fs{21pt}{25pt}\color{inksoft}Deep Learning, Spring 2026, Prof.\ Damian Borth, AI \& ML}};
+
+% ============================================================ 2. gradient hook
+\begin{scope}
+  \clip (0,44) rectangle (610,116);
+  \node[anchor=center] at (305,80) {\includegraphics[width=610mm]{assets/gradient.jpg}};
+\end{scope}
+\node[anchor=west, align=flush left, text width=445mm] at (18,80) {%
+  {\heavy\fs{76pt}{80pt}\color{ink}Learn like a human\par}\vspace{5mm}
+  {\semi\fs{36pt}{40pt}\color{ink}Skip what's mastered, focus on what's hard.\par}};
+
+% team selfie, polaroid style, overlapping the band
+\node[anchor=north east, rotate=-3, fill=white, inner sep=4mm,
+      drop shadow={opacity=0.25, shadow xshift=1.2mm, shadow yshift=-1.6mm}]
+  at (590,52) {\begin{tabular}{@{}c@{}}
+    \includegraphics[width=165mm]{assets/team_selfie.jpg}\\[3mm]
+    {\itshape\fs{23pt}{26pt}\color{inksoft}the team, mid-experiment}\end{tabular}};
+
+% ============================================================ 3. title
+\node[anchor=north west, align=flush left, text width=450mm] at (18,124) {%
+  {\heavy\fs{84pt}{86pt}\color{hsg}Replay-Augmented\\Dynamic Data Pruning\par}\vspace{3mm}
+  {\semi\fs{58pt}{62pt}\color{ink}for Image Classification\par}};
+
+% ============================================================ 4. learn like a human
+\node[anchor=north west] at (18,226) {\sect{01}{We don't learn everything at the same speed}};
+
+\newcommand\step[5]{% x, icon, human line, machine label, machine text
+  \fill[hsglt, rounded corners=4mm] (#1,242) rectangle ++(134,86);
+  \node[circle, fill=hsg, minimum size=28mm] at ($(#1,242)+(21,20)$) {\color{white}\fs{50pt}{50pt}#2};
+  \node[anchor=west, text width=88mm, align=flush left] at ($(#1,242)+(41,20)$)
+    {\semi\fs{27pt}{31pt}\color{ink}#3\par};
+  \node[anchor=north west, text width=122mm, align=flush left] at ($(#1,242)+(7,40)$)
+    {{\heavy\fs{23pt}{26pt}\color{hsg}\MakeUppercase{#4}\par}\vspace{2mm}{\fs{20pt}{25pt}\color{ink}#5\par}};
+}
+\step{18}{\faBookOpen}{Study everything first}{Warm-up}
+  {Train on the full dataset until validation accuracy passes a threshold.}
+\step{164}{\faArchive}{Put aside what you've mastered}{Prune\enspace→\enspace sleep set}
+  {After each epoch, a filter \emph{F} moves samples the model has learned out of training.}
+\step{310}{\faBrain}{Focus on what's still hard}{Active set}
+  {Training continues only on the hard samples, down to \textbf{≈\,6\,\%} of the data.}
+\step{456}{\faSync}{Quiz yourself now and then}{Replay\enspace→\enspace reactivate}
+  {Probe part of the sleep set every epoch, misclassified samples come back to training.}
+\foreach \x in {152,298,444}{
+  \fill[hsg] (\x+1.5,278) -- (\x+10.5,285) -- (\x+1.5,292) -- cycle;}
+
+% ============================================================ 5. big numbers
+\fill[hsg] (0,338) rectangle (610,402);
+\node[anchor=west, align=flush left, text width=120mm] at (18,370) {%
+  {\heavy\fs{36pt}{40pt}\color{white}Mixed pruning\par}\vspace{2mm}
+  {\medium\fs{22pt}{27pt}\color{white}cuts training compute on every dataset we tried\par}};
+\newcommand\bignum[4]{% x, number, dataset, note
+  \draw[white, line width=0.8mm, opacity=0.45] (#1-7,350) -- (#1-7,390);
+  \node[anchor=north west, align=flush left] at (#1,346) {%
+    {\bfseries\fs{76pt}{76pt}\color{white}#2}\\[2.5mm]
+    {\semi\fs{24pt}{27pt}\color{white}#3}\\[1.5mm]
+    {\fs{20pt}{23pt}\color{hsgmid}#4}};}
+\bignum{152}{\mi60\,\%}{CIFAR-10}{ResNet-18, \mi3.1 pp accuracy}
+\bignum{263}{\mi60\,\%}{CIFAR-100}{ResNet-18, \mi3.0 pp accuracy}
+\bignum{374}{\mi78\,\%}{EuroSAT}{ResNet-18, \mi5.6 pp accuracy}
+\bignum{485}{\mi57\,\%}{TinyImageNet}{ResNet-50, \mi6.3 pp accuracy}
+
+% ============================================================ 6. signals + CIFAR-10
+\node[anchor=north west] at (18,414) {\sect{02}{Six ways to decide “learned”}};
+
+\newcommand\card[7]{% x, y, icon, name, text, dot colour, highlighted (y/n)
+  \if y#7
+    \fill[hsg, rounded corners=4mm] (#1,#2) rectangle ++(89,62);
+    \def\tc{white}\def\ic{white}\def\bc{white}
+  \else
+    \fill[wash, rounded corners=4mm] (#1,#2) rectangle ++(89,62);
+    \def\tc{ink}\def\ic{hsg}\def\bc{inksoft}
+  \fi
+  \node[anchor=north west] at ($(#1,#2)+(7,7)$) {\color{\ic}\fs{38pt}{38pt}#3};
+  \node[anchor=north west, text width=77mm, align=flush left] at ($(#1,#2)+(7,25)$)
+    {{\heavy\fs{24pt}{27pt}\color{\tc}#4\par}\vspace{1.5mm}{\fs{18pt}{22pt}\color{\bc}#5\par}};
+}
+\card{18}{430}{\faDice}{Random}{Drop samples at random, a surprisingly strong baseline.}{greyc}{n}
+\card{113.5}{430}{\faChartLine}{Loss}{Is the training loss already tiny?}{greyc}{n}
+\card{209}{430}{\faBalanceScale}{Margin}{Is the right class far ahead of the runner-up?}{violet}{n}
+\card{18}{498}{\faHistory}{Forget}{Has it stayed correct for several epochs?}{violet}{n}
+\card{113.5}{498}{\faDoorOpen}{EEPruning}{Does an early exit already classify it confidently?}{violet}{n}
+\card{209}{498}{\faPuzzlePiece}{Mixed}{Combines Forget, Loss and Margin, joined by OR or AND.}{white}{y}
+
+\node[anchor=north west] at (312,414) {\sect{03}{CIFAR-10: compute saved per signal}};
+\node[anchor=north west] at (312,432) {\includegraphics[width=280mm]{figures/cifar10_savings.pdf}};
+\node[anchor=north west, align=flush left] at (314,559) {\fs{20pt}{24pt}\color{ink}%
+  \legdot{violet}\ keeps baseline accuracy\qquad \legdot{hsg}\ mixed\qquad \legdot{greyc}\ other signals};
+\node[anchor=north west, text width=278mm, align=flush left] at (314,569) {\capt{Best configuration per signal, ResNet-18, paper Table 1. Accuracy gaps
+  under 0.5 pp are within seed noise (σ ≈ 0.3–0.5 pp).}};
+
+% ============================================================ 7. three charts
+\draw[hsgmid, line width=0.8mm] (18,584) -- (592,584);
+\newcommand\chart[4]{% x, title, file, caption
+  \node[anchor=north west, text width=183mm] at (#1,592) {\chartttl{#2}};
+  \node[anchor=north west] at (#1,604) {\includegraphics[width=183mm]{figures/#3.pdf}};
+  \node[anchor=north west, text width=181mm, align=flush left] at (#1+1,717) {\capt{#4}};}
+\chart{18}{The active set shrinks to ≈\,6\,\%}{active_set}
+  {Mixed (OR) with replay, CIFAR-10. Redrawn from paper Fig.\,4.}
+\chart{213.5}{Replay adds a little accuracy}{replay}
+  {CIFAR-10, ResNet-18, Tables 3 and 4, best dynamic setting.}
+\chart{409}{Every signal gets cheaper in our framework}{recreations}
+  {Same signals, original vs.\ our protocol, same hardware (Table 9).}
+
+% ============================================================ 8. takeaways
+\fill[hsg, rounded corners=4mm] (18,729) rectangle (592,767);
+\newcommand\take[3]{% x, icon, text
+  \node[anchor=west] at (#1,748) {\color{white}\fs{38pt}{38pt}#2};
+  \node[anchor=west, text width=158mm, align=flush left] at (#1+20,748) {\fs{21pt}{25pt}\color{white}#3\par};}
+\take{26}{\faBalanceScale}{\textbf{No single winner,} Mixed (OR) wins on compute, EEPruning \& Margin keep baseline accuracy.}
+\take{216}{\faBolt}{\textbf{\mi11\,\% to \mi54\,\% compute} at baseline accuracy, \textbf{up to \mi78\,\%} when efficiency comes first.}
+\take{406}{\faSync}{\textbf{No hand-tuned pruning ratio,} the active set adapts on its own, replay adds up to +1.3 pp.}
+
+% ============================================================ 9. team + repo
+\newcommand\person[7]{% x, photo, name, email, url, handle, icon
+  \begin{scope}
+    \clip (#1+17,791) circle (16mm);
+    \node at (#1+17,791) {\includegraphics[width=32mm]{assets/#2}};
+  \end{scope}
+  \draw[hsg, line width=1.2mm] (#1+17,791) circle (16mm);
+  \edef\tmpurl{#5}\edef\tmphandle{#6}%
+  \ifx\tmpurl\empty
+    \draw[greyc, dashed, line width=0.6mm, rounded corners=2mm] (#1+42,775) rectangle ++(32,32);
+    \node[align=center, text width=30mm] at (#1+58,791) {\fs{12pt}{14pt}\color{greyc}LinkedIn QR\\to be added};
+  \else
+    \node[anchor=north west] at (#1+42,775) {\qrcode[height=32mm]{#5}};
+  \fi
+  \node[anchor=north west, text width=108mm, align=flush left] at (#1,811) {%
+    {\heavy\fs{21pt}{24pt}\color{ink}\strut#3\par}\vspace{1mm}
+    {\fs{13pt}{16pt}\color{inksoft}\faEnvelope\ #4\par}\vspace{0.6mm}
+    {\fs{13pt}{16pt}\color{inksoft}#7\ \ifx\tmphandle\empty LinkedIn: to be added\else #6\fi\par}};
+}
+% author order as on OpenReview (NewInML submission #144)
+\person{18}{photo_lisa.jpg}{Lisa K. Rumplmayr}{lisakatharina.rumplmayr@student.unisg.ch}{\liLisaUrl}{\liLisa}{\faLinkedin}
+\person{128}{photo_eva.jpg}{Eva Gubler}{eva.amromin@student.unisg.ch}{\liEvaUrl}{\liEva}{\faLinkedin}
+\person{238}{photo_huiting.jpg}{Huiting Tang}{huiting.tang@student.unisg.ch}{\liHuitingUrl}{\liHuiting}{\faGithub}
+\person{348}{photo_arsen.jpg}{Arsen Yermukan}{arsen.yermukan@student.unisg.ch}{\liArsenUrl}{\liArsen}{\faLinkedin}
+
+% repo block
+\fill[hsg, rounded corners=4mm] (462,773) rectangle (592,836);
+\fill[white, rounded corners=2mm] (468,779) rectangle ++(40,40);
+\node at (488,799) {\qrcode[height=35mm]{\repourl}};
+\node[anchor=north west, text width=78mm, align=flush left] at (513,781) {%
+  {\color{white}\fs{30pt}{30pt}\faGithub\par}\vspace{2.5mm}
+  {\heavy\fs{21pt}{24pt}\color{white}Code \&\\experiments\par}};
+\node[anchor=north west, text width=122mm] at (468,824) {\fs{13.5pt}{16pt}\color{white}\repotext};
+
+% bottom bar, as on the HSG slides
+\fill[hsg] (0,842) rectangle (610,850);
+\node[anchor=west] at (18,846) {\fs{12pt}{13pt}\color{white}Prof.\ Damian Borth, Artificial Intelligence \& Machine Learning, University of St.Gallen};
+
+\end{scope}
+\end{tikzpicture}
+\end{document}

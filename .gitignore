@@ -208,3 +208,24 @@ __marimo__/
 
 #dataset
 data/
+# macOS
+.DS_Store
+
+# Local tooling
+.claude/
+
+# Training artefacts (checkpoints and per-run folders written by the notebooks)
+*.pth
+*.pt
+baseline/
+runs/
+
+# LaTeX build files
+*.aux
+*.bbl
+*.blg
+*.fdb_latexmk
+*.fls
+*.out
+*.synctex.gz
+*.toc

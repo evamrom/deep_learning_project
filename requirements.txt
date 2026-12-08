@@ -1,0 +1,11 @@
+# Core (the notebooks were developed on Google Colab with a CUDA GPU)
+torch>=2.2
+torchvision>=0.17
+numpy
+pandas
+matplotlib
+seaborn
+thop          # FLOP counting
+
+# Optional: run the notebooks locally
+jupyter
