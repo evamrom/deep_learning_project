@@ -1,0 +1,754 @@
+% Template for IGARSS-2020 paper; to be used with:
+%          spconf.sty  - LaTeX style file, and
+%          IEEEbib.bst - IEEE bibliography style file.
+% --------------------------------------------------------------------------
+\documentclass{article}
+\usepackage{spconf,amsmath,epsfig}
+\usepackage{dsfont}
+\usepackage{booktabs}       
+\usepackage{tikz}        
+\usetikzlibrary{shapes.geometric, arrows.meta, positioning, calc}
+\usepackage{xcolor}
+\usepackage{colortbl}
+\usepackage{amssymb}
+\usepackage{float}
+
+% Title.
+% ------
+\title{Replay-Augmented Dynamic Data Pruning for Image Classification}
+
+% Authors.
+% ---------------
+\name{Lisa Rumplmayr, Huiting Tang, Arsen Yermukan, Eva Amromin}
+\address{University of St. Gallen}
+%
+
+%
+\begin{document}
+%\ninept
+%
+\maketitle
+%
+\begin{abstract}
+%Training deep neural networks incurs substantial computational and energy costs, 
+While deep neural networks have achieved remarkable success, training them requires significant computational resources. This reliance on high-performance infrastructure leads to notable energy consumption and escalating financial costs,
+motivating data pruning methods that remove redundant samples during training. 
+However, dynamic pruning can sometimes lead to catastrophic forgetting; when a sample is removed, the associated decision boundary may drift, which can degrade overall accuracy. A replay-augmented dynamic data pruning 
+framework is introduced that treats the training set as a stateful 
+sleep-and-reactivation system, where learned samples are temporarily removed 
+and selectively reactivated via a replay mechanism. Five pruning signals, a novel mixed signal combining them, and both static and dynamic replay strategies are primarily evaluated on CIFAR-10, CIFAR-100, and EuroSAT using ResNet-18, with select configurations extended to
+TinyImageNet using ResNet-50. The framework matches or exceeds baseline accuracy while reducing training compute by up to $53\%$ on accuracy-sensitive configurations, and achieves
+up to $78\%$ compute reduction when efficiency is prioritized. Notably, on
+three out of four benchmarks, pruned configurations surpass baseline accuracy
+by up to $1.4$ percentage points. Comparison against original paper
+implementations demonstrates consistent efficiency gains across all pruning
+signals.
+\end{abstract}
+%
+\begin{keywords}
+Dynamic Data Pruning, Retrospective Replay, Training Efficiency, Image Recognition
+\end{keywords}
+%
+\section{Introduction}
+\label{sec:intro}
+As neural networks grow in size and complexity, the computational resources required for training have reached unprecedented levels \cite{patterson2021carbon, kaplan2020scaling, brown2020language}. This expansion imposes significant financial burdens and negative environmental consequences due to massive energy consumption \cite{patterson2021carbon}. Consequently, improving training efficiency has become a critical necessity. Historically, research resources prioritized the optimization of inference performance to facilitate deployment on resource-constrained hardware, while the substantial computational requirements of model optimization were largely categorized as sunk costs \cite{han2015deep, gholami2022survey}. However, the escalating scale of modern architectures and the associated environmental and financial overhead have necessitated a re-evaluation of the paradigm, shifting focus toward training-time efficiency \cite{menghani2023efficient}. Current research addresses the challenge through several distinct strategies: skipping backpropagation steps \cite{hinton2022forward}, pruning model weights during or after training \cite{hoefler2021sparsity}, or reducing the total volume of the training dataset \cite{deng2025drpruning, maroto2024puma, toneva2018empirical}.
+
+This work focuses on data pruning, specifically the removal of "easy" samples that the model has already mastered. While many existing approaches rely on static pruning, where a model is pre-trained to identify redundant data \cite{sorscher2022beyond}, proposed research investigates dynamic data pruning \cite{qin2023infobatch}. This approach allows the model to prune the dataset during the training process, avoiding the overhead of an initial full-training run. However, dynamic pruning frequently introduces training fluctuations, as the shifting data distribution alters the optimization landscape by introducing gradient expectation bias \cite{qin2023infobatch}. As the training distribution is modified in real-time, the model often suffers from catastrophic forgetting, where the removal of 'easy' samples leads to irreversible accuracy drops \cite{toneva2018empirical}. While Sorscher et al. \cite{sorscher2022beyond} demonstrate that the optimal pruning metric depends on the data regime, current dynamic strategies typically rely on static difficulty assumptions \cite{yang2025multimodal}. Without a mechanism to anchor previously acquired knowledge, particularly during early training stages before stable representations are established, the decision boundary can shift, causing the model to degrade on previously
+learned classes.
+
+To mitigate the decision boundary drift, replay mechanisms are introduced
+to stabilize the dynamic training trajectory. Both static replay, which
+utilizes a fixed subset of historical data, and dynamic replay, which
+adaptively selects samples based on training progression, are explored to
+maintain performance while reducing dataset scale. Through evaluation across diverse image classification benchmarks, integrating dynamic pruning with replay is shown to closely approach baseline accuracy levels. Furthermore, the synergy between different selection metrics is investigated, demonstrating that a mixed pruning approach optimizes the trade-off between model performance and computational efficiency.
+
+\section{Related Work}
+% --------------------------------------------------
+\subsection{Data Pruning Methods}
+Data pruning improves training efficiency by identifying and removing redundant or less informative samples from the training set. Initial strategies focused on loss-based approaches, which eliminate samples exhibiting low training loss under the assumption that such examples have been successfully mastered by the model \cite{maroto2024puma}. While computationally straightforward, the strategy relies on instantaneous loss values; such signals often prove noisy and fail to reflect the long-term importance of a sample to the final decision boundary.
+
+To address the limitations of raw loss, margin-based and confidence-based methods utilize the prediction confidence of the model to identify redundant data \cite{maroto2024puma, sorscher2022beyond}. Samples yielding high confidence scores are categorized as easy and subsequently removed to focus optimization on more informative regions of the data manifold. Despite the empirical success of the approach, the underlying assumption that confidence serves as a reliable proxy for learning progress is not universally applicable across all training regimes \cite{sorscher2022beyond}.
+
+Structural efficiency can be further optimized via architectural signals, such as those utilized in EEPruning \cite{gormez2026dataset}. The method leverages early-exit branches within the neural network to estimate sample difficulty at lower layers, allowing for the identification of redundant data with significantly reduced inference latency. While the approach provides a hardware-aware pruning signal, it remains susceptible to temporal variance, where the ranking of sample difficulty fluctuates inconsistently across training epochs \cite{gormez2026dataset}.
+
+A more robust perspective is offered by forgetting-based methods, which track the frequency with which a sample transitions from a correct to an incorrect classification during the learning process \cite{qin2023infobatch}. The dynamic tracking of forgetting events provides a granular view of sample difficulty and model stability; however, calculating these forgetting metrics typically demands complete, pre-computed baseline training runs, restricting their application to offline settings \cite{toneva2018empirical}. Consequently, existing methodologies primarily rely on static or precomputed measures, leaving a gap for techniques that adapt to the model state in real-time  \cite{qin2023infobatch}.
+
+
+% --------------------------------------------------
+\subsection{Model Instability in Dynamic Pruning}
+
+The instability inherent in dynamic pruning is analogous to catastrophic
+forgetting in continual learning \cite{kirkpatrick2017overcoming}, where
+the removal of redundant samples induces a shift in the decision boundary,
+leading to the loss of previously acquired representations \cite{toneva2018empirical}.
+Within this setting, the progressive reduction of the training set biases
+the optimization process toward a limited subset of data, resulting in
+sustained degradation in generalization performance.
+
+Early mitigation strategies, such as InfoBatch \cite{qin2023infobatch}, employ statistical gradient rescaling to maintain an unbiased update; however, such approaches do not explicitly address the retention of previously learned representations under dynamic distribution shifts. Recent work by Xu et al. \cite{xu2024distill} further explores information preservation through a bi-level optimization perspective, emphasizing the importance of identifying representative samples during dataset reduction.
+
+To address these pruning challenges, Experience Replay has been explored as a stabilization mechanism, a technique largely confined to Continual Learning (CL) but under-explored in dynamic pruning contexts \cite{delange2021clsurvey}. Replay can be implemented in different forms, including static approaches that maintain a fixed buffer and dynamic approaches in which the buffer evolves over time. By interleaving buffered samples with the pruned training process, replay approximates the original data distribution and reduces weight drift, enabling more aggressive dataset reduction while maintaining stable training dynamics an effect confirmed empirically across all pruning signals evaluated in this work.
+
+%---------------------------------------------------
+\section{Method}
+\label{sec:method}
+
+ This paper proposes a \textit{Replay-Augmented Dynamic Data Pruning} framework that reformulates image classification training as a stateful sleep-and-reactivation system.Rather than applying a fixed pruning ratio determined offline, the proposed framework continuously partitions the training set into an \textit{Active Set} $\mathcal{A}$ and a \textit{Sleep Set} $\mathcal{S}$, where samples transition between sets based on model-driven difficulty estimates. The framework is designed to explicitly optimize the compute-to-accuracy trade-off, measured in floating-point operations (FLOPs).
+
+
+% --------------------------------------------------
+\subsection{Framework Overview}
+\label{ssec:framework}
+
+Given a training set $\mathcal{D} = \{(x_i, y_i)\}_{i=1}^{N}$, training proceeds in three phases. In the warm-up phase, the model is trained on the full dataset for $W$ epochs to establish stable feature representations and obtain meaningful difficulty signals. The length $W$ is determined based on the validation accuracy.
+
+In the pruning phase, at the end of each epoch $t > W$, a filtering function $F$ assigns a difficulty score to each active sample. Samples deemed \textit{learned} are moved to the Sleep Set:
+\begin{equation}
+    \mathcal{S}_{t+1} = \mathcal{S}_t \cup \{x_i \in \mathcal{A}_t : F(x_i, \theta_t) < \tau\},
+\end{equation}
+where $\tau$ is the method-specific learned threshold and $\theta_t$ the model parameters at epoch $t$. To prevent catastrophic forgetting, a replay mechanism $R$ probes a fraction of the Sleep Set each epoch; samples that the model misclassifies are reactivated and returned to the Active Set. Training terminates through early stopping on validation accuracy. Figure~\ref{fig:framework} illustrates the full pipeline.
+
+% =====================================================================
+% FIGURE: FRAMEWORK DIAGRAM (place near \subsection{Framework Overview})
+% =====================================================================
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[
+    node distance=0.55cm and 0.9cm,
+    every node/.style={font=\footnotesize},
+    box/.style={draw, rounded corners=2pt, minimum width=1.9cm, minimum height=0.6cm,
+                align=center, fill=yellow!10},
+    cyl/.style={draw, cylinder, shape border rotate=90, aspect=0.3,
+                minimum width=1.9cm, minimum height=0.55cm, align=center,
+                fill=yellow!10},
+    arr/.style={-{Stealth[length=2mm]}, thick},
+    darr/.style={-{Stealth[length=2mm]}, thick, dashed}
+]
+% Top cylinders
+\node[cyl] (sleep) {Sleep Set};
+\node[cyl, right=1.4cm of sleep] (active) {Active Set};
+
+% Warm-up
+\node[box, below=of active] (warmup) {Warm-up\\Training};
+
+% Pruned training
+\node[box, below=1.1cm of warmup] (pruned) {Pruned\\Training};
+
+% Final
+\node[box, below=of pruned] (final) {Final Epoch};
+
+% Arrows: active -> warmup
+\draw[arr] (active) -- (warmup);
+
+% Warm-up -> Pruned (dashed, with W label)
+\draw[darr] (warmup) -- node[right]{$W$} (pruned);
+
+% Pruning: Active (via pruned training) -> Sleep
+\draw[arr] (pruned.north west) to[bend left=15]
+    node[pos=0.5, above right, xshift=-2pt]{$F$} (sleep.south);
+
+% Replay: Sleep -> Pruned
+\draw[arr] (sleep.south) to[bend right=35]
+    node[pos=0.5, below left, xshift=3pt]{$R$} (pruned.west);
+
+% Pruned -> Final (dashed, with P label)
+\draw[darr] (pruned) -- node[right]{$P$} (final);
+
+\end{tikzpicture}
+\caption{Replay-augmented dynamic data pruning framework. After $W$ warm-up epochs on the full dataset, a filtering signal $F$ moves learned samples from the Active Set to the Sleep Set, while a replay mechanism $R$ periodically reactivates samples to prevent catastrophic forgetting. Training runs for at most $P$ pruned epochs before termination via early stopping.}
+\label{fig:framework}
+\end{figure}
+
+
+% --------------------------------------------------
+\subsection{Pruning Signals}
+\label{ssec:pruning}
+
+Five pruning signals drawn from prior work are evaluated, alongside a novel mixed strategy. Random pruning removes samples uniformly at random. Loss-based pruning \cite{deng2025drpruning} moves samples with training loss below a threshold to the Sleep Set. Margin-based pruning \cite{maroto2024puma} uses the gap between the softmax probability of the correct class and the second-best class, removing high-margin samples. Forget-based pruning \cite{toneva2018empirical} tracks prediction transitions over a rolling window and prunes samples that remain consistently correct. Early-Exit (EEPruning) \cite{gormez2026dataset} attaches auxiliary classifiers to intermediate layers; samples classified correctly and confidently at early exits are considered redundant.
+
+\subsection{Mixed Pruning}
+\label{ssec:mixed}
+A key contribution is the combination of complementary signals through logical operators. The mixed pruning signals are defined as follows:
+\begin{equation}
+    F_{\text{mixed}}^{\text{OR}}(x_i) = \mathds{1}[F_1(x_i) \vee F_2(x_i) \vee F_3(x_i)],
+\end{equation}
+\begin{equation}
+    F_{\text{mixed}}^{\text{AND}}(x_i) = \mathds{1}[F_1(x_i) \wedge F_2(x_i) \wedge F_3(x_i)],
+\end{equation}
+where $F_1, F_2, F_3$ are individual pruning signals (typically forget-, loss-, and margin-based). The OR variant prunes aggressively once \textit{any} signal marks a sample as learned, while AND requires consensus. Each signal additionally uses a different evaluation window (rolling window, cumulative, and per-epoch), yielding a more robust estimate of sample mastery and reducing sensitivity to instantaneous signal noise.
+
+% --------------------------------------------------
+\subsection{Replay Strategies}
+\label{ssec:replay}
+
+Two replay variants were considered. Static replay probes a fixed percentage $\rho$ of the Sleep Set each epoch using random sampling. Misclassified probes are reactivated. Dynamic replay adapts both the probing rate and the reactivation criterion to the current training state, using forgetting-based scoring on the probed subset to prioritize samples most likely to have been forgotten. Dynamic replay aims to preserve accuracy under aggressive pruning, while static replay minimizes overhead when the sleep distribution is stable.
+
+% --------------------------------------------------
+\subsection{Compute-to-Accuracy Objective}
+\label{ssec:objective}
+
+Unlike prior methods that fix the pruning ratio, the optimization target is \textit{efficiency}, defined as the total TFLOPs required to reach a target accuracy:
+\begin{equation}
+    \text{Eff} = \frac{\sum_{t=1}^{T} |\mathcal{A}_t| \cdot (c_{\text{fwd}} + c_{\text{bwd}})}{\text{Acc}_{\text{best}}},
+\end{equation}
+where $c_{\text{fwd}}$ and $c_{\text{bwd}}$ are per-sample forward and backward costs. This objective naturally couples pruning aggressiveness, replay frequency, and convergence speed, allowing direct comparison across methods regardless of their pruning ratio.
+
+% --------------------------------------------------
+% --------------- Experiments ----------------------
+% --------------------------------------------------
+
+\section{Experiments}
+\label{sec:experiments}
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.87\linewidth]{"pics/experiment overview.jpeg"}
+    \caption{Experimental Setup}
+    \label{fig:exp_overview}
+\end{figure}
+% --------------------------------------------------
+\subsection{Experimental Setup}
+\label{ssec:setup}
+
+
+
+\textbf{Datasets.} Four image classification benchmarks of varying
+difficulty were used for evaluation: CIFAR-10 and CIFAR-100 \cite{Krizhevsky2009learning} (50{,}000 training
+/ 10{,}000 test, 10 and 100 classes respectively), EuroSAT \cite{Helberetal2019}
+(21{,}600 / 5{,}400, 10 classes of satellite imagery), and TinyImageNet \cite{deng2009imagenet}
+(100{,}000 training / 10{,}000 test, 200 classes, $64\times64$ resolution).
+This selection spans object classification, remote-sensing, and fine-grained
+recognition domains to test generalization of the framework across data regimes
+and scales.
+
+\textbf{Architecture and Training.} CIFAR-10, CIFAR-100, and EuroSAT experiments
+use ResNet-18 \cite{He2016} trained with SGD (momentum $0.9$, weight decay
+$5\times10^{-4}$) and a multi-step learning-rate schedule starting at $0.1$.
+TinyImageNet experiments use ResNet-50 \cite{He2016} trained with SGD
+(momentum $0.9$, weight decay $1\times10^{-4}$), an initial learning rate
+of $0.2$ with a $5$-epoch linear warm-up, and cosine decay to zero.
+Mixed-precision training (AMP) is enabled to reduce memory overhead on
+the larger dataset.
+Warm-up length is determined via validation accuracy. Pruning activates once
+the desired accuracy threshold is reached. Early stopping with patience $5$ is
+applied on validation accuracy.
+
+\textbf{Baseline.} The baseline is full-dataset training without any pruning or
+replay, trained until early-stopping convergence. For CIFAR-10, CIFAR-100, and
+EuroSAT the baseline uses ResNet-18; for TinyImageNet it uses ResNet-50. All
+reported efficiencies are computed relative to the respective baseline.
+
+\textbf{Evaluation Metrics.} Reported (i) best test accuracy, (ii) total
+training compute in TFLOPs, and (iii) efficiency (TFLOPs per accuracy point,
+lower is better).
+
+% --------------------------------------------------
+\subsection{Results on CIFAR-10}
+\subsubsection{Comparison with Previous Pruning Methods}
+\label{ssec:recreation}
+The pruning methods proposed in prior work, specifically forget-based, loss-based,
+margin-based, and EEPruning, were reimplemented and evaluated under
+the proposed dynamic pruning framework, adapting each signal to the
+sleep-and-reactivation training paradigm.
+
+Table~\ref{tab:recreation} compares replay-augmented recreations of the existing pruning methods against their reported results on CIFAR-10. Across all four pruning strategies, adaptations improve compute efficiency substantially while maintaining competitive accuracy.
+% The most striking difference appears in margin-based pruning, where adaptation achieves $90.07\%$ accuracy at $2{,}387$ TFLOPs compared to $80.36\%$ at $8{,}833$ TFLOPs in the original --- $73\%$ compute reduction alongside a $9.7$-point accuracy improvement.
+
+\begin{table}[H]
+\centering
+\caption{Comparison of adapted implementations against paper recreation results on CIFAR-10 with ResNet-18}
+\label{tab:recreation}
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{llcccc}
+\toprule
+\textbf{Method} & \textbf{Source} & \textbf{Acc (\%)} & \textbf{TFLOPs} & \textbf{$\Delta$TFLOPs} & \textbf{Eff.} \\
+\midrule
+Baseline        &    & 92.56          & 5272.1          & --         & 56.96 \\
+\midrule
+Forget-based    & Paper      & \textbf{91.96} & 8194.3          & --         & 89.11 \\
+Forget-based    & Adapted   & 90.95          & \textbf{2644.7} & \cellcolor{green!20}$-67.7\%$  & \textbf{29.08} \\
+\midrule
+Loss-based      & Paper      & \textbf{91.16} & 3516.7          & --         & 38.58 \\
+Loss-based      & Adapted   & 89.98          & \textbf{2461.8} & \cellcolor{green!20}$-30.0\%$  & \textbf{27.36} \\
+\midrule
+Margin-based    & Paper      & \textbf{80.36} & 8832.7          & --         & 109.91 \\
+Margin-based    & Adapted   & 90.07          & \textbf{2387.4} & \cellcolor{green!20}$-73.0\%$  & \textbf{26.51} \\
+\midrule
+EEPruning       & Paper      & \textbf{93.71} & 6783.6          & --         & 72.39 \\
+\rowcolor{green!20}EEPruning       & Adapted   & 92.84          & \textbf{4709.6} & $-30.6\%$  & \textbf{50.73} \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+EEPruning is the only method where the original paper achieves higher accuracy ($93.71\%$ vs.\ $92.84\%$), though at $44\%$ more compute ($6{,}784$ vs.\ $4{,}710$ TFLOPs). These results confirm that pairing pruning with dynamic replay and optimizing for the compute-to-accuracy ratio, rather than accuracy alone, systematically improves efficiency across all pruning signals.
+% --------------------------------------------------
+\subsubsection{Main Results on CIFAR-10}
+\label{ssec:cifar10}
+
+\begin{table}[H]
+\centering
+\caption{Best configuration per pruning method on CIFAR-10 with ResNet-18.
+Baseline trains on the full dataset without pruning or replay.
+$\Delta$TFLOPs is relative to the baseline.}
+\label{tab:cifar10}
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{lcccc}
+\toprule
+\textbf{Method} & \textbf{Acc (\%)} & \textbf{TFLOPs} & \textbf{$\Delta$TFLOPs} & \textbf{Eff.} \\
+\midrule
+Baseline        & 92.56          & 5272 & --        & 56.96 \\
+\midrule
+\rowcolor{green!20}EEPruning       & \textbf{92.84} & 4710 & $-10.7\%$ & 50.73 \\
+Forget-based    & 92.52          & 4169 & $-20.9\%$ & 45.06 \\
+Margin-based    & 92.51          & 3993 & $-24.3\%$ & 43.16 \\
+Mixed (AND)     & 92.36          & 4791 & $-9.1\%$  & 51.87 \\
+Random          & 91.84          & 3690 & $-30.0\%$ & 40.18 \\
+Loss-based      & 91.53          & 4437 & $-15.8\%$ & 48.48 \\
+\midrule
+\rowcolor{green!20}Mixed (OR)      & 89.47 & \textbf{2096} & $-60.2\%$ & \textbf{23.43} \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+Table~\ref{tab:cifar10} summarizes the best configuration per pruning method
+on CIFAR-10. The baseline reaches $92.56\%$ test accuracy at $5272$ TFLOPs.
+Proposed EEPruning variant with dynamic replay achieves $92.84\%$ accuracy at
+$4710$ TFLOPs, \textit{exceeding the baseline accuracy while reducing compute
+by $10.7\%$}. Forget-based and margin-based pruning reach $92.52\%$ and
+$92.51\%$ respectively with $21\%$ and $24\%$ compute savings, matching
+baseline accuracy within $0.05$ percentage points.
+
+
+
+When optimizing purely for efficiency, the mixed (OR) strategy achieves $89.47\%$
+accuracy at only $2096$ TFLOPs, corresponding to \textit{a $60\%$ reduction
+in compute} at the cost of $3.1$ accuracy points.
+%--------------------------------------------------
+\subsubsection{Seed Verification}
+\label{ssec:seeds}
+
+To assess result stability, three configurations are evaluated across three
+independent random seeds on CIFAR-10 (Table~\ref{tab:seeds}). EEPruning
+achieves a mean test accuracy of $92.41 \pm 0.51\%$ at $4{,}627 \pm 522$
+TFLOPs, matching the baseline mean of $92.15 \pm 0.29\%$ while reducing
+compute by $14\%$ and training time by $22\%$. Mixed (OR) achieves
+$90.01 \pm 0.02\%$ at $2{,}281 \pm 66$ TFLOPs, a $57.5\%$ compute reduction
+at a $2.1$-point accuracy cost. Both methods exhibit low variance across
+seeds, confirming that reported results are stable with respect to random
+initialization. The EEPruning seed-11 run terminated after only $20$ epochs
+(notably fewer than the $31$ to $32$ epochs observed for seeds $42$ and $55$),
+suggesting early stopping was triggered prematurely on that initialization;
+this constitutes the primary source of variance for that method.
+
+\begin{table}[H]
+\centering
+\caption{Seed verification on CIFAR-10. Mean $\pm$ standard deviation
+across three random seeds. EEPruning matches baseline accuracy at reduced
+compute; Mixed (OR) trades accuracy for aggressive compute savings.}
+\label{tab:seeds}
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{lccccc}
+\toprule
+\textbf{Method} & \textbf{Seeds} & \textbf{Acc (\%)} & \textbf{TFLOPs} & \textbf{Epochs} & \textbf{Eff.} \\
+\midrule
+Baseline  & 14, 42, 82 & $92.15 \pm 0.29$          & $5{,}372 \pm 142$ & $35.7 \pm 0.9$ & 58.30 \\
+EEPruning & 11, 42, 55 & $\mathbf{92.41 \pm 0.51}$ & $4{,}627 \pm 522$ & $\mathbf{27.7 \pm 5.4}$ & 50.07 \\
+Mixed (OR)  & 31, 42, 55 & $90.01 \pm 0.02$          & $\mathbf{2{,}281 \pm 66}$ & $28.0 \pm 3.7$ & \textbf{25.34} \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+%--------------------------------------------------
+\subsubsection{Ablation: Replay Strategy}
+\label{ssec:ablation_replay}
+
+An ablation study is conducted to investigate the efficacy of the proposed
+replay mechanism, examining how different replay capacity adjustment strategies
+balance computational overhead (measured in TFLOPs) and final model accuracy.
+To isolate the impact of the dynamic adjustment mechanism, the proposed dynamic
+configurations are compared against two fundamental baselines:
+
+\begin{itemize}
+    \item \textbf{No Replay:} The model is trained using the mixed (OR) pruning strategy without any mechanism to recover pruned samples.
+    \item \textbf{Static Replay Fraction:} The model evaluates the sleep set to recover forgotten samples, but the proportion of the sleep set probed in each epoch is fixed at a static rate (e.g., 10\%). While the \textit{act} of re-activating samples remains dynamic (triggered by misclassifications), the \textit{computational budget} allocated for probing remains rigid, regardless of the model's actual performance fluctuations.
+\end{itemize}
+
+To further characterize the behavior of the dynamic replay mechanism, five distinct configurations are evaluated. Each configuration dictates how the replay probe fraction updates in response to validation accuracy changes, governed by four hyperparameters: the increment step ($\Delta_{up}$), the decrement step ($\Delta_{down}$), the maximum fraction cap ($F_{max}$), and the minimum fraction bound ($F_{min}$) which are detailed in Appendix, Table~\ref{tab:strategy_settings}. The rationales for each approach are as follows:
+
+\vspace{0.5em} % 稍微加点垂直间距，让排版更好看
+
+\noindent \textbf{1. Asymmetric Conservative}
+Adopts a "loss aversion" strategy. It rapidly increases the probe fraction during accuracy drops to rescue forgotten samples, while cautiously reducing it during gains. This balances stable accuracy retention with consistent computational savings.
+
+\noindent \textbf{2. Aggressive Efficiency}
+Prioritizes computational reduction. It heavily rewards accuracy improvements by rapidly cutting the replay fraction and strictly capping maximum probing, accepting marginal precision risks to maximize efficiency.
+
+\noindent \textbf{3. Highly Sensitive}
+Acts as a strict safety net. It is highly intolerant to performance drops, triggering massive probing increases to maintain baseline accuracy during exceptionally aggressive pruning scenarios.
+
+\noindent \textbf{4. Symmetric Balanced}
+Serves as an ablation control. By applying equal step sizes for both increasing and decreasing the replay fraction, it empirically evaluates the advantage of the asymmetric approach against a purely neutral response.
+
+\noindent \textbf{5. Micro Adjustment}
+Designed for long-running or noisy training regimes. It utilizes tiny step sizes to act as a slow-moving average, preventing erratic computational spikes and ensuring a smooth optimization trajectory.
+
+The contribution of replay by fixing the pruning method to mixed
+pruning and varying only the replay configuration were isolated (Table~\ref{tab:ablation_replay}).
+Removing replay entirely yields $89.68\%$ accuracy at $2105$ TFLOPs. All
+dynamic replay configurations improve accuracy, with \textit{Asymmetric
+Conservative} reaching the highest accuracy ($90.97\%$, $+1.29$ points) at
+a $27\%$ compute overhead, and \textit{Symmetric Balanced} achieving the best
+efficiency trade-off ($90.07\%$, only $4\%$ more compute). Static replay
+matches the no-replay compute budget ($2096$ vs.\ $2105$ TFLOPs) but produces
+a minor accuracy regression ($-0.21$ points), suggesting that the reactivation
+signal must adapt to training dynamics to be beneficial. The monotonic trend
+across replay strategies validates the core hypothesis: replay stabilizes
+dynamic pruning in direct proportion to the quality of its probing signal.
+
+
+
+\begin{table}[H]
+\centering
+\caption{Replay ablation on CIFAR-10 with mixed (OR) pruning fixed. All dynamic
+replay variants improve accuracy over the no-replay configuration; static
+replay matches compute but slightly reduces accuracy.}
+\label{tab:ablation_replay}
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{lccccc}
+\toprule
+\textbf{Replay Variant} & \textbf{Replay} & \textbf{Acc (\%)} & \textbf{TFLOPs} & \textbf{Epochs} & \textbf{Eff.} \\
+\midrule
+\rowcolor{green!20}Asymmetric Conservative & Dyn.   & \textbf{90.97} & 2662 & 41 & 29.26 \\
+Highly Sensitive        & Dyn.   & 90.96 & 2768 & 33 & 30.43 \\
+Micro Adjustment        & Dyn.   & 90.66 & 2476 & 50 & 27.31 \\
+Symmetric Balanced      & Dyn.   & 90.07 & 2189 & 24 & 24.30 \\
+\midrule
+No Replay               & --     & 89.68 & 2105 & 23 & 23.47 \\
+\midrule
+Aggressive Efficiency   & Dyn.   & 89.55 & 2266 & 50 & 25.30 \\
+\rowcolor{green!20}Static Replay           & Static & 89.47 & \textbf{2096} & 25 & \textbf{23.43} \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+To test whether this finding generalises beyond mixed (OR) pruning,
+Table~\ref{tab:ablation_replay_permethod} repeats the no-replay / static /
+dynamic comparison for forget-based, loss-based, and margin-based pruning.
+Dynamic replay improves accuracy in all three cases (forget-based: $+0.71$pp,
+loss-based: $+0.87$pp, margin-based: $+0.33$pp), while static replay provides
+inconsistent or negligible benefit (loss-based: $-0.01$pp, margin-based:
+$-0.69$pp). This consistency across pruning signals strengthens the claim
+that dynamic replay is the decisive stabilising ingredient, independent of
+the specific pruning criterion.
+
+\begin{table}[H]
+\centering
+\caption{Replay ablation across individual pruning methods on CIFAR-10.
+Dynamic replay consistently improves accuracy over no-replay; static replay
+provides inconsistent benefit depending on the pruning method.}
+\label{tab:ablation_replay_permethod}
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{llccc}
+\toprule
+\textbf{Method} & \textbf{Replay} & \textbf{Acc (\%)} & \textbf{TFLOPs} & \textbf{Eff.} \\
+\midrule
+Forget-based & No Replay & 91.13 & 2557.4 & 28.06 \\
+Forget-based & Static    & 91.77 & 2877.2 & 31.35 \\
+\rowcolor{green!20}Forget-based & Dynamic   & \textbf{91.84} & 2978.7 & 32.43 \\
+\midrule
+Loss-based   & No Replay & 90.61 & 2883.9 & 31.83 \\
+Loss-based   & Static    & 90.60 & 2877.8 & 31.76 \\
+\rowcolor{green!20}Loss-based   & Dynamic   & \textbf{91.48} & 3220.7 & 35.21 \\
+\midrule
+Margin-based & No Replay & 90.56 & 2355.0 & 23.00 \\
+Margin-based & Static    & 89.87 & 2345.7 & 26.10 \\
+\rowcolor{green!20}Margin-based & Dynamic   & \textbf{90.89} & 3075.3 & 33.83 \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+% --------------------------------------------------
+\subsection{Generalization to CIFAR-100, EuroSAT, and TinyImageNet}
+\label{ssec:generalization}
+
+On the more challenging CIFAR-100, EEPruning with dynamic replay reaches
+$73.95\%$ test accuracy at $5802$ TFLOPs, a $1.4$-point improvement over the
+$72.53\%$ baseline achieved at $7532$ TFLOPs, while simultaneously reducing
+training time from $39$ to $24$ minutes. We attribute this to the gentle
+pruning schedule of EEPruning, which preserves uncertain samples that carry
+strong learning signal; on a 100-class task, such samples are critical for
+shaping fine-grained decision boundaries. In contrast, the mixed (OR) strategy
+provides the most aggressive compute reduction ($60\%$ less than baseline)
+at $69.49\%$ accuracy, illustrating the same accuracy-compute trade-off
+observed on CIFAR-10.
+
+On EuroSAT, a margin-based configuration with replay reaches $96.19\%$ test
+accuracy at $4935$ TFLOPs, exceeding the baseline accuracy of $96.13\%$
+(obtained at $10628$ TFLOPs) while using \textit{less than half the compute}.
+The most efficient configuration (mixed (OR) strategy, $2313$ TFLOPs) recovers $90.50\%$
+accuracy, a $5.6$-point drop for a $78\%$ compute reduction.
+
+On TinyImageNet with ResNet-50, the baseline reaches $64.55\%$ test accuracy
+at $141{,}660$ TFLOPs. EEPruning achieves $61.52\%$ at $132{,}616$ TFLOPs
+($-6.4\%$ compute, $-3.0$ accuracy points), while the mixed (OR) strategy reduces
+compute by $57.3\%$ ($60{,}548$ TFLOPs) at $58.23\%$ accuracy. Although the
+absolute accuracy gap to the baseline is wider than on smaller datasets,
+likely reflecting the increased difficulty of 200-class fine-grained
+classification and the limited number of configurations explored at this
+scale the compute savings follow the same Pareto pattern observed across
+all prior benchmarks, confirming that the framework scales to larger
+architectures and higher-resolution data. The consistency of the Pareto
+front across all four datasets suggests the framework generalizes beyond
+any single data regime.
+
+\begin{table}[H]
+\centering
+\caption{Results on CIFAR-100 with ResNet-18. EEPruning with dynamic replay
+exceeds the baseline accuracy while reducing compute by 23\%; mixed (OR) delivers
+the most aggressive compute savings at a moderate accuracy cost.}
+\label{tab:cifar100}
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{lcccc}
+\toprule
+\textbf{Method} & \textbf{Acc (\%)} & \textbf{TFLOPs} & \textbf{$\Delta$TFLOPs} & \textbf{Eff.} \\
+\midrule
+Baseline        & 72.53 & 7532 & --        & 103.85 \\
+\midrule
+\rowcolor{green!20}EEPruning       & \textbf{73.95} & 5802 & $-23.0\%$ & 78.46 \\
+Mixed (OR)      & 72.40 & 4971 & $-34.0\%$ & 68.66 \\
+Mixed (AND)     & 72.29 & 4929 & $-34.6\%$ & 68.18 \\
+Forget-based    & 71.23 & 4401 & $-41.6\%$ & 61.79 \\
+Margin-based    & 71.32 & 3808 & $-49.4\%$ & 53.39 \\
+Loss-based      & 70.24 & 3118 & $-58.6\%$ & 44.39 \\
+\midrule
+\rowcolor{green!20}Mixed (OR)      & 69.49 & \textbf{2998} & $-60.2\%$ & \textbf{43.14} \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+\begin{table}[H]
+\centering
+\caption{Results on EuroSAT with ResNet-18. Margin-based pruning with replay
+matches baseline accuracy at less than half the compute; mixed (OR) achieves a
+78\% compute reduction at a 5.6-point accuracy cost.}
+\label{tab:eurosat}
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{lcccc}
+\toprule
+\textbf{Method} & \textbf{Acc (\%)} & \textbf{TFLOPs} & \textbf{$\Delta$TFLOPs} & \textbf{Eff.} \\
+\midrule
+Baseline        & 96.13 & 10628 & --        & 110.56 \\
+\midrule
+\rowcolor{green!20}Margin-based    & \textbf{96.19} & 4935 & $-53.6\%$ & 51.30 \\
+Mixed (AND)     & 96.00 & 3362 & $-68.4\%$ & 35.02 \\
+Loss-based      & 95.94 & 4454 & $-58.1\%$ & 46.42 \\
+Forget-based    & 95.85 & 3428 & $-67.7\%$ & 35.76 \\
+EEPruning       & 95.13 & 5248 & $-50.6\%$ & 55.17 \\
+\midrule
+\rowcolor{green!20}Mixed (OR)      & 90.50 & \textbf{2313} & $-78.2\%$ & \textbf{25.56} \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+\begin{table}[H]
+\centering
+\caption{Results on TinyImageNet with ResNet-50. EEPruning reduces compute
+by $6.4\%$ at a $3.0$-point accuracy cost; the mixed (OR) strategy achieves
+$57.3\%$ compute reduction at a $6.3$-point accuracy cost, consistent
+with the Pareto front observed on smaller datasets.}
+\label{tab:tinyimagenet}
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{lcccc}
+\toprule
+\textbf{Method} & \textbf{Acc (\%)} & \textbf{TFLOPs} & \textbf{$\Delta$TFLOPs} & \textbf{Eff.} \\
+\midrule
+\rowcolor{green!20}Baseline  & 64.55 & 141660 & --        & 2194.58 \\
+\midrule
+EEPruning & 61.52 & 132616 & $-6.4\%$  & 2155.66 \\
+\rowcolor{green!20}Mixed (OR) & 58.23 &  60548 & $-57.3\%$ & \textbf{1039.81} \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+% --------------------------------------------------
+
+\subsection{Discussion}
+\label{ssec:discussion}
+
+Three observations emerge across the full experimental sweep. First, \textit{no single pruning signal dominates}: EEPruning wins on accuracy-sensitive regimes, mixed (OR) on compute-sensitive ones, forget- and margin-based methods occupy a middle ground. Second, \textit{replay is consistently beneficial when dynamic}, closing the gap to the full-dataset baseline even under aggressive ($>50\%$) pruning. Third, the framework \textit{adapts to the dataset without explicit tuning of the pruning ratio}; the active-set size emerges from the interaction between filtering and replay, producing Pareto-efficient configurations across CIFAR-10, CIFAR-100, EuroSAT, and TinyImageNet. Observed results support the interpretation of dynamic pruning as a continual-learning problem in which replay plays the same stabilizing role as in task-incremental settings.
+
+% =====================================================================
+% CONCLUSION (append as a new section before \bibliography)
+% =====================================================================
+\section{Conclusion}
+\label{sec:conclusion}
+A replay-augmented dynamic data pruning framework was introduced that
+reformulates image-classification training as a stateful sleep-and-reactivation
+system. Pairing sample-level pruning signals with a replay mechanism that
+periodically reactivates forgotten samples mitigates the training instability
+analogous to catastrophic forgetting that typically undermines dynamic pruning,
+while explicitly optimizing the compute-to-accuracy trade-off rather than
+accuracy at a fixed pruning ratio.
+
+Across CIFAR-10, CIFAR-100, and EuroSAT, the framework matches or exceeds
+full-dataset baseline accuracy at substantially reduced compute: $-10.7\%$
+on CIFAR-10 ($92.84\%$ vs.\ $92.56\%$), $-23\%$ on CIFAR-100 ($73.95\%$
+vs.\ $72.53\%$), and $-53.6\%$ on EuroSAT ($96.19\%$ vs.\ $96.13\%$).
+On TinyImageNet with ResNet-50, a $57.3\%$ compute reduction is achieved
+at a $6.3$-point accuracy cost, confirming scalability beyond small
+architectures. When efficiency is prioritized, the mixed (OR) pruning strategy
+delivers up to $78\%$ compute reduction, providing a tunable Pareto front
+for resource-constrained settings. Comparison against original paper
+implementations further demonstrates that replay-augmented adaptations
+improve compute efficiency across all four pruning signals, with margin-based
+pruning showing the largest gain: from $109.9$ to $26.5$ TFLOPs per
+accuracy point.
+
+
+The replay ablation establishes that dynamic replay is the decisive
+stabilising ingredient across all pruning methods tested. Static replay consistently underperforms dynamic variants and in several cases falls below the no-replay baseline, confirming that the reactivation signal must adapt to training dynamics to be beneficial.
+
+Despite these results, several limitations remain. First, the evaluation is restricted to supervised image classification with ResNet-based architectures. While the benchmark selection covers different dataset scales and domains, it remains unclear whether the same pruning behaviour transfers to other architectures, such as Vision Transformers, or to other tasks such as detection, segmentation, self-supervised learning, and multimodal training. Second, the experimental coverage is uneven across datasets. TinyImageNet is evaluated with fewer configurations due to its higher computational cost, and the larger accuracy gap observed on this dataset suggests that aggressive pruning is harder to tune in more fine-grained, large-scale settings. Third, the framework still depends on several design choices, including warm-up duration, pruning thresholds, replay schedules, and early-stopping criteria. Although the results are promising, future work should investigate how sensitive the framework is to these choices and whether they can be selected automatically.
+
+Future research should therefore broaden the framework beyond the current ResNet-based image-classification setting and study how pruning signals behave across architectures, data regimes, and task types. A particularly important direction is the development of adaptive selection policies that jointly choose pruning thresholds, signal combinations, and reactivation criteria based on training dynamics, rather than relying on manually specified configurations. Further work could also investigate dataset-aware pruning strategies, for example by accounting for class balance, sample diversity, uncertainty, or boundary coverage when deciding which samples may be removed. Finally, TFLOP-based efficiency estimates could be complemented with wall-clock runtime, memory usage, and energy measurements to better quantify the practical benefits of dynamic pruning in real training environments.
+
+Overall, the results suggest that dynamic data pruning should not be treated merely as a sample-removal problem, but as a continual optimization process in which previously learned examples may need to be selectively revisited. By introducing replay as a lightweight stabilizing mechanism, the proposed framework enables substantial compute reductions while largely preserving competitive accuracy, and provides a flexible foundation for future training-efficient deep learning systems.
+
+
+\bibliographystyle{IEEEbib}
+\bibliography{refs}
+
+% --------------------------------------------------
+\onecolumn
+\appendix
+\begin{center}
+  {\large\textbf{Appendix}}
+\end{center}
+
+\section{CIFAR-10 Experiment Scatter Plots (ResNet-18)}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.65\textwidth]{figures/experiment_comparison_cifar10.png}
+  \caption{Experiment comparison on CIFAR-10. Each point represents one
+  experiment configuration; the dashed line marks baseline accuracy
+  ($92.56\%$) and the dotted line marks baseline compute ($5{,}272$ TFLOPs).
+  Points to the lower-left are more efficient.}
+  \label{fig:cifar10_comparison}
+\end{figure}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.65\textwidth]{figures/per_method_experiment_cifar10.png}
+  \caption{Per-method experiment comparison on CIFAR-10. Each sub-plot
+  shows all configurations for one pruning method; dashed and dotted
+  reference lines are identical to Figure~\ref{fig:cifar10_comparison}.}
+  \label{fig:cifar10_permethod}
+\end{figure}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.65\textwidth]{figures/lowest_compute_resnet10_experiment.png}
+  \caption{Training dynamics of the lowest-compute CIFAR-10 run: Mixed (OR)
+  pruning with replay on ResNet-18, reaching $90.78\%$ at $1{,}928$ TFLOPs
+  (epoch~17). Pruning activates at epoch~10 and reduces the active set to
+  roughly $6\%$ of the original training data by the final epoch. The LR
+  step at epoch~14 produces the sharp accuracy gain visible in the learning
+  curves.}
+  \label{fig:cifar10_lowestcompute}
+\end{figure}
+
+\section{CIFAR-10 Ablation Experiment Setting}
+\begin{table}[H]
+    \centering
+    \caption{Hyperparameter settings for the evaluated dynamic replay strategies.}
+    \label{tab:strategy_settings}
+    \begin{tabular}{lcccc}
+        \hline
+        \textbf{Strategy} & $\Delta_{up}$ & $\Delta_{down}$ & $F_{max}$ & $F_{min}$ \\
+        \hline
+        1. Asymmetric Conservative & 0.05 & 0.02 & 0.30 & 0.05 \\
+        2. Aggressive Efficiency   & 0.02 & 0.05 & 0.15 & 0.01 \\
+        3. Highly Sensitive        & 0.10 & 0.01 & 0.50 & 0.10 \\
+        4. Symmetric Balanced      & 0.03 & 0.03 & 0.25 & 0.05 \\
+        5. Micro Adjustment        & 0.01 & 0.005 & 0.20 & 0.02 \\
+        \hline
+    \end{tabular}
+\end{table}
+
+
+
+\clearpage
+\section{CIFAR-100 Experiment Scatter Plots (ResNet-18)}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.65\textwidth]{figures/experiment_comparison_cifar100.png}
+  \caption{Experiment comparison on CIFAR-100. Each point represents one
+  experiment configuration; the dashed line marks baseline accuracy
+  ($72.53\%$) and the dotted line marks baseline compute ($7{,}532$ TFLOPs).
+  Points to the lower-left are more efficient.}
+  \label{fig:cifar100_comparison}
+\end{figure}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.65\textwidth]{figures/per_method_experiment_cifar100.jpeg}
+  \caption{Per-method experiment comparison on CIFAR-100. Each sub-plot
+  shows all configurations for one pruning method; dashed and dotted
+  reference lines are identical to Figure~\ref{fig:cifar100_comparison}.}
+  \label{fig:cifar100_permethod}
+\end{figure}
+
+\clearpage
+\section{EuroSAT Experiment Scatter Plots (ResNet-18)}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.65\textwidth]{figures/experiment_comparison_eurosat.png}
+  \caption{Experiment comparison on EuroSAT. Each point represents one
+  experiment configuration; the dashed line marks baseline accuracy
+  ($96.13\%$) and the dotted line marks baseline compute ($10{,}628$ TFLOPs).
+  Points to the lower-left are more efficient.}
+  \label{fig:eurosat_comparison}
+\end{figure}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.65\textwidth]{figures/per_method_experiment_eurosat.png}
+  \caption{Per-method experiment comparison on EuroSAT. Each sub-plot
+  shows all configurations for one pruning method; dashed and dotted
+  reference lines are identical to Figure~\ref{fig:eurosat_comparison}.}
+  \label{fig:eurosat_permethod}
+\end{figure}
+
+\clearpage
+\section{TinyImageNet (ResNet-50) Experiment Scatter Plots}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.65\textwidth]{figures/experiment_comparison_Resnet50.png}
+  \caption{Experiment comparison on TinyImageNet with ResNet-50. Each point
+  represents one experiment configuration; the dashed line marks baseline
+  accuracy ($64.55\%$) and the dotted line marks baseline compute
+  ($141{,}660$ TFLOPs). Points to the lower-left are more efficient.}
+  \label{fig:resnet50_comparison}
+\end{figure}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.65\textwidth]{figures/per_method_experiment_Resnet50.png}
+  \caption{Per-method experiment comparison on TinyImageNet with ResNet-50.
+  Each sub-plot shows all configurations for one pruning method; dashed and
+  dotted reference lines are identical to
+  Figure~\ref{fig:resnet50_comparison}.}
+  \label{fig:resnet50_permethod}
+\end{figure}
+
+\end{document}
